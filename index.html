@@ -105,7 +105,7 @@
         .item-card {
             transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
         }
-        
+
         .item-card:hover {
             transform: translateY(-2px);
             border-color: #374151;
@@ -120,6 +120,45 @@
             background-color: #e62429;
             color: #ffffff;
             box-shadow: 0 4px 14px rgba(230, 36, 41, 0.3);
+        }
+
+        /* Star rating styling */
+        .star-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 2px;
+            transition: all 0.2s ease;
+            color: #9ca3af;
+        }
+        .star-btn.active {
+            color: #fbbf24;
+        }
+        .star-btn:hover {
+            transform: scale(1.1);
+            color: #fbbf24;
+        }
+
+        /* Rating strip */
+        .rating-strip .rating-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+        .rating-stars {
+            display: flex;
+            gap: 2px;
+        }
+        .rating-stars .star-empty {
+            color: #9ca3af;
+        }
+        .rating-stars .star-half {
+            color: #fbbf24;
+        }
+        .rating-stars .star-full {
+            color: #fbbf24;
         }
     </style>
 </head>
@@ -154,6 +193,11 @@
                 <button onclick="confirmReset()" class="flex items-center gap-2 text-xs bg-marvel-cardBg hover:bg-red-950/50 text-red-400 hover:text-red-300 px-3.5 py-2 rounded-lg border border-marvel-border hover:border-red-800 transition shadow-sm font-medium">
                     <i class="fa-solid fa-rotate-right"></i> Reset
                 </button>
+
+                <!-- Install PWA Button -->
+                <button id="installBtn" onclick="installPWA()" class="flex items-center gap-2 text-xs bg-marvel-red hover:bg-marvel-darkRed text-white px-3.5 py-2 rounded-lg border border-marvel-red transition shadow-sm font-medium hidden" aria-label="Install Marvel Watchlist as app">
+                    <i class="fa-solid fa-mobile-screen-button"></i> <span id="installBtnText">Install</span>
+                </button>
             </div>
         </div>
     </header>
@@ -183,7 +227,7 @@
             </div>
 
             <!-- Breakdown Per Category -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-center">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-center mb-6">
                 <div class="bg-marvel-darkBg/80 p-3 rounded-lg border border-marvel-border">
                     <div class="text-[11px] font-semibold text-red-400 uppercase tracking-wider">MCU</div>
                     <div class="text-sm font-bold text-gray-100 mt-1" id="statMCU">0 / 0</div>
@@ -203,6 +247,24 @@
                 <div class="bg-marvel-darkBg/80 p-3 rounded-lg border border-marvel-border col-span-2 sm:col-span-1">
                     <div class="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">Legacy Classics</div>
                     <div class="text-sm font-bold text-gray-100 mt-1" id="statLegacy">0 / 0</div>
+                </div>
+            </div>
+
+            <!-- Ratings Summary Strip -->
+            <div id="ratingStrip" class="flex justify-around items-center gap-4 pt-4 border-t border-marvel-border">
+                <div class="rating-item text-center">
+                    <div class="text-xs text-gray-400 mb-1">Best Rated</div>
+                    <div id="bestTitle" class="text-sm font-medium text-gray-200 mb-1 truncate max-w-[80px]">[None]</div>
+                    <div class="rating-stars" id="bestStars"></div>
+                </div>
+                <div class="rating-item text-center">
+                    <div class="text-xs text-gray-400 mb-1">Worst Rated</div>
+                    <div id="worstTitle" class="text-sm font-medium text-gray-200 mb-1 truncate max-w-[80px]">[None]</div>
+                    <div class="rating-stars" id="worstStars"></div>
+                </div>
+                <div class="rating-item text-center">
+                    <div class="text-xs text-gray-400 mb-1">Avg Rating</div>
+                    <div id="avgRating" class="text-lg font-bold text-marvel-gold">—</div>
                 </div>
             </div>
         </section>
@@ -250,6 +312,14 @@
                     <button onclick="setFilter('all')" id="filter-all" class="px-3 py-1.5 rounded-md text-xs font-medium transition bg-marvel-red text-white">All</button>
                     <button onclick="setFilter('unwatched')" id="filter-unwatched" class="px-3 py-1.5 rounded-md text-xs font-medium text-gray-400 hover:text-white transition">Unwatched</button>
                     <button onclick="setFilter('watched')" id="filter-watched" class="px-3 py-1.5 rounded-md text-xs font-medium text-gray-400 hover:text-white transition">Watched</button>
+                </div>
+
+                <!-- Sort Options -->
+                <div class="flex items-center gap-1 bg-marvel-cardBg p-1 border border-marvel-border rounded-lg">
+                    <span class="text-xs text-gray-400 px-2">Sort:</span>
+                    <button onclick="setSort('chronological')" id="sort-chrono" class="px-2.5 py-1 rounded-md text-xs font-medium transition text-gray-400 hover:text-white">Chronological</button>
+                    <button onclick="setSort('alphabetical')" id="sort-alpha" class="px-2.5 py-1 rounded-md text-xs font-medium transition text-gray-400 hover:text-white">A-Z</button>
+                    <button onclick="setSort('watched')" id="sort-watched" class="px-2.5 py-1 rounded-md text-xs font-medium transition text-gray-400 hover:text-white">Watched First</button>
                 </div>
 
                 <!-- Batch Actions -->
@@ -438,13 +508,35 @@
         let activeFranchise = 'all';
         let currentStatusFilter = 'all';
         let searchQuery = '';
+        let currentSort = 'chronological';
 
         // Initialize state on page load
         window.onload = function() {
             loadData();
             renderList();
             updateStats();
+            updateRatingStrip();
         };
+
+        // Extract year from title string
+        function extractYear(title) {
+            const match = title.match(/\((\d{4}(-\d{4})?)\)/);
+            return match ? parseInt(match[1].split('-')[0]) : null;
+        }
+
+        // Reset rating for all items
+        function resetAllRatings() {
+            marvelData.forEach(item => {
+                if (item.watched) {
+                    item.rating = 0;
+                }
+            });
+            saveData();
+            renderList();
+            updateStats();
+            updateRatingStrip();
+            showToast("All ratings cleared.");
+        }
 
         // Load data from window.localStorage or generate initial dataset
         function loadData() {
@@ -452,14 +544,17 @@
             if (saved) {
                 try {
                     marvelData = JSON.parse(saved);
-                    // Sync with latest masterMarvelList - add years to all entries
-                    marvelData = masterMarvelList.map((masterItem) => {
+                    // Sync with latest masterMarvelList - add years and ratings to all entries
+                    marvelData = masterMarvelList.map((masterItem, index) => {
+                        const savedItem = marvelData.find(d => d.title === masterItem.title);
                         return {
-                            id: masterItem.id || marvelData.findIndex(d => d.title === masterItem.title) + 1,
+                            id: index + 1,
                             title: masterItem.title,
                             franchise: masterItem.franchise,
                             type: masterItem.type,
-                            watched: marvelData.find(d => d.title === masterItem.title)?.watched || false
+                            year: extractYear(masterItem.title),
+                            watched: savedItem?.watched || false,
+                            rating: savedItem?.rating || 0
                         };
                     });
                     saveData();
@@ -478,7 +573,9 @@
                 title: item.title,
                 franchise: item.franchise,
                 type: item.type,
-                watched: false
+                year: extractYear(item.title),
+                watched: false,
+                rating: 0
             }));
             saveData();
         }
@@ -501,12 +598,14 @@
                 emptyState.classList.add('hidden');
             }
 
-            filtered.forEach(item => {
+            const sorted = sortItems(filtered);
+
+            sorted.forEach(item => {
                 const card = document.createElement('div');
                 card.className = `item-card bg-marvel-cardBg border border-marvel-border rounded-xl p-3.5 flex items-center justify-between cursor-pointer select-none ${item.watched ? 'watched' : ''}`;
-                
+
                 card.onclick = (e) => {
-                    if (e.target.tagName !== 'INPUT') {
+                    if (e.target.tagName !== 'INPUT' && !e.target.classList.contains('star-btn')) {
                         toggleWatchItem(item.id);
                     }
                 };
@@ -518,22 +617,41 @@
                 if (item.franchise === 'Fantastic Four') badgeColor = 'bg-purple-950/80 text-purple-300 border-purple-900/50';
                 if (item.franchise === 'Legacy Marvel') badgeColor = 'bg-emerald-950/80 text-emerald-300 border-emerald-900/50';
 
+                // Build rating stars HTML
+                let ratingHTML = '';
+                if (item.watched) {
+                    ratingHTML = `
+                        <div class="ml-2 flex items-center gap-0.5 rating-stars" id="rating-${item.id}">
+                            ${[1,2,3,4,5].map(star => {
+                                const filled = item.rating >= star;
+                                const half = item.rating >= star - 0.5 && item.rating < star;
+                                const starClass = filled ? 'active' : '';
+                                const starStyle = filled ? 'fa-solid fa-star' : (half ? 'fa-solid fa-star-half-stroke' : 'fa-regular fa-star');
+                                return `<i class="${starStyle} star-btn ${starClass}" data-star="${star}" data-item="${item.id}" onclick="setStarRating(event, ${item.id}, ${star})"></i>`;
+                            }).join('')}
+                        </div>
+                    `;
+                }
+
                 card.innerHTML = `
-                    <div class="flex items-center gap-3 pr-2 overflow-hidden">
-                        <input 
-                            type="checkbox" 
-                            class="custom-checkbox" 
-                            ${item.watched ? 'checked' : ''} 
+                    <div class="flex items-center gap-3 pr-2 overflow-hidden flex-1">
+                        <input
+                            type="checkbox"
+                            class="custom-checkbox"
+                            ${item.watched ? 'checked' : ''}
                             onchange="toggleWatchItem(${item.id})"
                         >
                         <div class="flex flex-col min-w-0">
                             <span class="text-[10px] text-gray-500 font-mono flex items-center gap-1.5">
-                                <span>#${String(item.id).padStart(3, '0')}</span> • <span>${item.franchise}</span>
+                                <span>#${String(item.id).padStart(3, '0')}</span>
+                                ${item.year ? `• <span class="year-display">${item.year}</span>` : ''}
+                                <span>${item.franchise}</span>
                             </span>
                             <span class="text-sm font-medium ${item.watched ? 'line-through text-gray-500' : 'text-gray-100'} truncate">
                                 ${item.title}
                             </span>
                         </div>
+                        ${ratingHTML}
                     </div>
                     <span class="text-[10px] px-2 py-0.5 rounded border ${badgeColor} font-semibold flex-shrink-0">
                         ${item.type}
@@ -544,17 +662,36 @@
             });
         }
 
+        // Sort items based on current sort setting
+        function sortItems(items) {
+            const itemsCopy = [...items];
+            switch (currentSort) {
+                case 'chronological':
+                    return itemsCopy.sort((a, b) => (a.year || 0) - (b.year || 0));
+                case 'alphabetical':
+                    return itemsCopy.sort((a, b) => a.title.localeCompare(b.title));
+                case 'watched':
+                    return itemsCopy.sort((a, b) => {
+                        if (a.watched !== b.watched) return a.watched ? -1 : 1;
+                        return a.year ? (b.year ? a.year - b.year : -1) : (b.year ? 1 : 0);
+                    });
+                default:
+                    return itemsCopy;
+            }
+        }
+
         function getFilteredItems() {
             return marvelData.filter(item => {
                 const matchesFranchise = activeFranchise === 'all' ? true : item.franchise === activeFranchise;
-                
-                const matchesStatus = 
+
+                const matchesStatus =
                     currentStatusFilter === 'all' ? true :
                     currentStatusFilter === 'watched' ? item.watched :
                     !item.watched;
 
-                const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                                      item.franchise.toLowerCase().includes(searchQuery.toLowerCase());
+                const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                      item.franchise.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                      (item.year && String(item.year).includes(searchQuery));
 
                 return matchesFranchise && matchesStatus && matchesSearch;
             });
@@ -565,10 +702,74 @@
             const index = marvelData.findIndex(item => item.id === id);
             if (index !== -1) {
                 marvelData[index].watched = !marvelData[index].watched;
+                if (!marvelData[index].watched) {
+                    marvelData[index].rating = 0;
+                }
                 saveData();
                 renderList();
                 updateStats();
+                updateRatingStrip();
             }
+        }
+
+        // Set rating for a watched item
+        function setStarRating(e, id, starValue) {
+            e.stopPropagation();
+            const index = marvelData.findIndex(item => item.id === id);
+            if (index !== -1) {
+                // Round to nearest 0.5
+                const rating = Math.round(starValue * 2) / 2;
+                marvelData[index].rating = rating;
+                saveData();
+                renderList();
+                updateRatingStrip();
+            }
+        }
+
+        // Render star rating display
+        function renderStars(rating) {
+            if (!rating) return '<span class="text-gray-600 text-xs">—</span>';
+            const full = Math.floor(rating);
+            const half = rating % 1 >= 0.5;
+            let html = '';
+            for (let i = 1; i <= 5; i++) {
+                if (i <= full) {
+                    html += '<i class="fa-solid fa-star text-xs text-yellow-400"></i>';
+                } else if (half && i === full + 1) {
+                    html += '<i class="fa-solid fa-half-stroke text-xs text-yellow-400"></i>';
+                } else {
+                    html += '<i class="fa-regular fa-star text-xs text-gray-600"></i>';
+                }
+            }
+            return html;
+        }
+
+        // Update the rating summary strip
+        function updateRatingStrip() {
+            const watchedItems = marvelData.filter(i => i.watched && i.rating > 0);
+
+            if (watchedItems.length === 0) {
+                document.getElementById('bestTitle').textContent = '[None]';
+                document.getElementById('worstTitle').textContent = '[None]';
+                document.getElementById('avgRating').textContent = '—';
+                return;
+            }
+
+            // Best rated
+            const best = watchedItems.reduce((prev, curr) => (prev.rating > curr.rating) ? prev : curr);
+            document.getElementById('bestTitle').textContent = best.title;
+            const bestStarsDiv = document.getElementById('bestStars');
+            bestStarsDiv.innerHTML = renderStars(best.rating);
+
+            // Worst rated
+            const worst = watchedItems.reduce((prev, curr) => (prev.rating < curr.rating) ? prev : curr);
+            document.getElementById('worstTitle').textContent = worst.title;
+            const worstStarsDiv = document.getElementById('worstStars');
+            worstStarsDiv.innerHTML = renderStars(worst.rating);
+
+            // Average rating
+            const avg = watchedItems.reduce((sum, item) => sum + item.rating, 0) / watchedItems.length;
+            document.getElementById('avgRating').textContent = avg.toFixed(1);
         }
 
         // Calculate and update dashboard metrics
@@ -598,11 +799,11 @@
         // Franchise tab navigation
         function setFranchise(franchise) {
             activeFranchise = franchise;
-            
+
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.classList.remove('active');
             });
-            
+
             const activeBtn = document.getElementById(`tab-${franchise}`);
             if (activeBtn) activeBtn.classList.add('active');
 
@@ -623,6 +824,20 @@
             renderList();
         }
 
+        // Sort options
+        function setSort(sortType) {
+            currentSort = sortType;
+            ['chronological', 'alphabetical', 'watched'].forEach(f => {
+                const btn = document.getElementById(`sort-${f}`);
+                if (f === sortType) {
+                    btn.className = "px-2.5 py-1 rounded-md text-xs font-medium transition bg-marvel-gold text-white";
+                } else {
+                    btn.className = "px-2.5 py-1 rounded-md text-xs font-medium transition text-gray-400 hover:text-white";
+                }
+            });
+            renderList();
+        }
+
         // Real-time search handler
         function handleSearch() {
             searchQuery = document.getElementById('searchInput').value;
@@ -638,16 +853,20 @@
             }
 
             const visibleIds = new Set(visibleItems.map(item => item.id));
-            
+
             marvelData.forEach(item => {
                 if (visibleIds.has(item.id)) {
                     item.watched = status;
+                    if (!status) {
+                        item.rating = 0;
+                    }
                 }
             });
 
             saveData();
             renderList();
             updateStats();
+            updateRatingStrip();
             showToast(status ? `Marked ${visibleItems.length} titles as watched!` : `Unchecked ${visibleItems.length} titles!`);
         }
 
@@ -673,10 +892,23 @@
                 try {
                     const importedData = JSON.parse(e.target.result);
                     if (Array.isArray(importedData)) {
-                        marvelData = importedData;
+                        // Merge imported data with master list to preserve year field
+                        marvelData = masterMarvelList.map((masterItem, index) => {
+                            const importedItem = importedData.find(d => d.title === masterItem.title);
+                            return {
+                                id: index + 1,
+                                title: masterItem.title,
+                                franchise: masterItem.franchise,
+                                type: masterItem.type,
+                                year: extractYear(masterItem.title),
+                                watched: importedItem?.watched || false,
+                                rating: importedItem?.rating || 0
+                            };
+                        });
                         saveData();
                         renderList();
                         updateStats();
+                        updateRatingStrip();
                         showToast("Multiverse Watchlist imported successfully!");
                     } else {
                         showToast("Invalid JSON backup structure.");
@@ -692,10 +924,14 @@
         // Reset progress confirmation
         function confirmReset() {
             if (confirm("Are you sure you want to reset all watch progress across all Marvel franchises?")) {
-                marvelData.forEach(item => item.watched = false);
+                marvelData.forEach(item => {
+                    item.watched = false;
+                    item.rating = 0;
+                });
                 saveData();
                 renderList();
                 updateStats();
+                updateRatingStrip();
                 showToast("All progress reset.");
             }
         }
@@ -715,12 +951,162 @@
         }
     </script>
 
+    <!-- PWA: Install Prompt Logic -->
+    <script>
+        let deferredPrompt = null;
+        const installBtn = document.getElementById('installBtn');
+        const installBtnText = document.getElementById('installBtnText');
+
+        // Check if app is already installed (standalone mode)
+        function isAppInstalled() {
+            // iOS: check if running in standalone mode
+            if (window.matchMedia('(display-mode: standalone)').matches) {
+                return true;
+            }
+            // iOS: check if running as web app
+            if (window.navigator.standalone === true) {
+                return true;
+            }
+            // Android: check if running in standalone mode
+            if (document.referrer.includes('android-app://')) {
+                return true;
+            }
+            return false;
+        }
+
+        // Check if running on iOS
+        function isIOS() {
+            return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        }
+
+        // Check if running on Android
+        function isAndroid() {
+            return /Android/.test(navigator.userAgent);
+        }
+
+        // Check if browser supports install prompt
+        function supportsInstallPrompt() {
+            return 'beforeinstallprompt' in window;
+        }
+
+        // Initialize install button visibility
+        function initInstallButton() {
+            // Don't show if already installed
+            if (isAppInstalled()) {
+                if (installBtn) installBtn.classList.add('hidden');
+                return;
+            }
+
+            // iOS: Show custom install instructions
+            if (isIOS()) {
+                installBtnText.textContent = 'Install on iOS';
+                installBtn.onclick = showIOSInstallInstructions;
+                installBtn.classList.remove('hidden');
+                return;
+            }
+
+            // Android: Wait for beforeinstallprompt event
+            if (isAndroid()) {
+                // Show button immediately - it will work when prompt is available
+                installBtnText.textContent = 'Install App';
+                installBtn.classList.remove('hidden');
+                return;
+            }
+
+            // Desktop/other: Show if beforeinstallprompt is supported
+            if (supportsInstallPrompt()) {
+                installBtnText.textContent = 'Install App';
+                installBtn.classList.remove('hidden');
+            }
+        }
+
+        // Show iOS-specific install instructions
+        function showIOSInstallInstructions() {
+            const message = `To install on iOS:
+1. Tap the Share button (square with arrow up)
+2. Scroll down and tap "Add to Home Screen"
+3. Tap "Add" in the top right corner`;
+            showToast(message);
+        }
+
+        // Handle beforeinstallprompt event
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+
+            // Update button text
+            if (installBtnText) {
+                installBtnText.textContent = 'Install App';
+            }
+
+            // Show button if not already visible
+            if (installBtn) {
+                installBtn.classList.remove('hidden');
+            }
+
+            console.log('[PWA] Install prompt available');
+        });
+
+        // Handle app installed event
+        window.addEventListener('appinstalled', (e) => {
+            console.log('[PWA] App was installed');
+            deferredPrompt = null;
+
+            if (installBtn) {
+                installBtn.classList.add('hidden');
+            }
+
+            showToast('Marvel Watchlist installed successfully!');
+        });
+
+        // Main install function
+        function installPWA() {
+            // If iOS, show instructions (handled by onclick above)
+            if (isIOS()) {
+                showIOSInstallInstructions();
+                return;
+            }
+
+            // If we have a deferred prompt, show it
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('[PWA] User accepted install prompt');
+                    } else {
+                        console.log('[PWA] User dismissed install prompt');
+                    }
+                    deferredPrompt = null;
+                });
+                return;
+            }
+
+            // Fallback: If no deferred prompt but on Android, show manual instructions
+            if (isAndroid()) {
+                const message = `To install on Android:
+1. Tap the menu (three dots) in your browser
+2. Select "Add to Home screen" or "Install app"
+3. Tap "Install" or "Add"`;
+                showToast(message);
+                return;
+            }
+
+            // Desktop fallback
+            showToast('Install prompt not available. Try using Chrome/Edge and look for the install icon in the address bar.');
+        }
+
+        // Initialize on load
+        window.addEventListener('load', () => {
+            initInstallButton();
+        });
+    </script>
+
     <!-- PWA: Service Worker Registration -->
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js')
-                    .then(reg => console.log('[SW] Registered � scope:', reg.scope))
+                    .then(reg => console.log('[SW] Registered scope:', reg.scope))
                     .catch(err => console.warn('[SW] Registration failed:', err));
             });
         }
