@@ -516,6 +516,7 @@
             renderList();
             updateStats();
             updateRatingStrip();
+            setSort('chronological');
         };
 
         // Extract year from title string
@@ -603,12 +604,7 @@
             sorted.forEach(item => {
                 const card = document.createElement('div');
                 card.className = `item-card bg-marvel-cardBg border border-marvel-border rounded-xl p-3.5 flex items-center justify-between cursor-pointer select-none ${item.watched ? 'watched' : ''}`;
-
-                card.onclick = (e) => {
-                    if (e.target.tagName !== 'INPUT' && !e.target.classList.contains('star-btn')) {
-                        toggleWatchItem(item.id);
-                    }
-                };
+                card.dataset.itemId = item.id;
 
                 let badgeColor = 'bg-gray-800 text-gray-300 border-gray-700';
                 if (item.franchise === 'MCU') badgeColor = 'bg-red-950/80 text-red-300 border-red-900/50';
@@ -627,7 +623,7 @@
                                 const half = item.rating >= star - 0.5 && item.rating < star;
                                 const starClass = filled ? 'active' : '';
                                 const starStyle = filled ? 'fa-solid fa-star' : (half ? 'fa-solid fa-star-half-stroke' : 'fa-regular fa-star');
-                                return `<i class="${starStyle} star-btn ${starClass}" data-star="${star}" data-item="${item.id}" onclick="setStarRating(event, ${item.id}, ${star})"></i>`;
+                                return `<i class="${starStyle} star-btn ${starClass}" data-star="${star}" data-item="${item.id}"></i>`;
                             }).join('')}
                         </div>
                     `;
@@ -639,7 +635,7 @@
                             type="checkbox"
                             class="custom-checkbox"
                             ${item.watched ? 'checked' : ''}
-                            onchange="toggleWatchItem(${item.id})"
+                            data-item="${item.id}"
                         >
                         <div class="flex flex-col min-w-0">
                             <span class="text-[10px] text-gray-500 font-mono flex items-center gap-1.5">
@@ -659,6 +655,52 @@
                 `;
 
                 container.appendChild(card);
+            });
+
+            // Attach event delegation handlers after all cards are rendered
+            attachCardEventListeners();
+        }
+
+        // Attach event delegation for card interactions
+        function attachCardEventListeners() {
+            const container = document.getElementById('checklistContainer');
+
+            // Remove any existing listener by cloning the container
+            const newContainer = container.cloneNode(true);
+            container.parentNode.replaceChild(newContainer, container);
+
+            newContainer.addEventListener('click', (e) => {
+                const card = e.target.closest('.item-card');
+                if (!card) return;
+
+                const itemId = parseInt(card.dataset.itemId, 10);
+
+                // Handle star button clicks
+                const starBtn = e.target.closest('.star-btn');
+                if (starBtn) {
+                    e.stopPropagation();
+                    const starValue = parseInt(starBtn.dataset.star, 10);
+                    setStarRating(e, itemId, starValue);
+                    return;
+                }
+
+                // Handle checkbox clicks - let the change event handle it
+                if (e.target.tagName === 'INPUT' && e.target.type === 'checkbox') {
+                    return; // Let the change event fire
+                }
+
+                // Card click toggles watched status (not on input or star-btn)
+                if (e.target.tagName !== 'INPUT' && !e.target.classList.contains('star-btn')) {
+                    toggleWatchItem(itemId);
+                }
+            });
+
+            // Handle checkbox change events
+            newContainer.addEventListener('change', (e) => {
+                if (e.target.type === 'checkbox' && e.target.classList.contains('custom-checkbox')) {
+                    const itemId = parseInt(e.target.dataset.item, 10);
+                    toggleWatchItem(itemId);
+                }
             });
         }
 
